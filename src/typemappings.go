@@ -102,6 +102,14 @@ func getRecordTypeText(recordType uint16, record dns.RR) (recordData string, rec
 			err = fmt.Errorf("record type assertion failed for TLSA record")
 			return
 		}
+	case dns.TypeHTTPS:
+		// HTTPS record
+		if r, ok := record.(*dns.HTTPS); ok {
+			recordData = fmt.Sprintf("%d %s %s", r.Priority, r.Target, r.Value)
+		} else {
+			err = fmt.Errorf("record type assertion failed for HTTPS record")
+			return
+		}
 	default:
 		err = fmt.Errorf("Unknown record type")
 	}
@@ -277,6 +285,47 @@ func getRecordTextType(recordName string, recordType string, recordTTL uint32, r
 			MatchingType: uint8(matchType),
 			Certificate:  parts[3],
 		}
+	case dns.TypeHTTPS:
+		parts := strings.Fields(recordData)
+		if len(parts) < 2 {
+			err = fmt.Errorf("invalid HTTPS record format")
+			return
+		}
+
+		var priority int
+		priority, err = strconv.Atoi(parts[0])
+		if err != nil {
+			err = fmt.Errorf("invalid priority in HTTPS record: %v", err)
+			return
+		}
+
+		target := parts[1]
+		svcValue := make([]dns.SVCBKeyValue, 0)
+
+		for i := 2; i < len(parts); i++ {
+			kv := strings.SplitN(parts[i], "=", 2)
+			if len(kv) != 2 {
+				continue
+			}
+			if kv[0] == "alpn" && kv[1] != "" {
+				alpn := new(dns.SVCBAlpn)
+				alpn.Alpn = strings.Split(kv[1], ",")
+				svcValue = append(svcValue, alpn)
+			}
+		}
+
+		lset := &dns.HTTPS{}
+		lset.Hdr = dns.RR_Header{
+			Name:   dns.Fqdn(recordName),
+			Rrtype: dns.TypeHTTPS,
+			Ttl:    recordTTL,
+			Class:  dns.ClassINET,
+		}
+		lset.Priority = uint16(priority)
+		lset.Target = target
+		lset.Value = svcValue
+
+		rrSet = lset
 	default:
 		err = fmt.Errorf("Unknown record type")
 	}

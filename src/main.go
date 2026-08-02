@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	const progVersion string = "v0.4.2"
+	const progVersion string = "v0.4.3"
 	const usage = `
 DNS Dynamic Zone Manager (DZM)
   Provides a framework to manage static records that reside in dynamic DNS zones
